@@ -20,7 +20,6 @@ const NO_PROMPT_KEY = 'lucidInlineDiff.noHookPrompt';
 const NO_INSETS_PROMPT_KEY = 'lucidInlineDiff.noInsetsPrompt';
 
 let activeStore: ChangeStore | undefined;
-
 /** What `activate` returns. Only the end-to-end tests use it. */
 export interface TestApi {
 	store: ChangeStore;

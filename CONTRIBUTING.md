@@ -9,6 +9,8 @@ Open an issue with:
 - your VS Code version and operating system,
 - whether the proposed API is enabled (see the README),
 - what you expected and what happened,
+- the steps to reproduce it, if you can,
+- which agent made the edit (Claude Code or another tool),
 - the output of **Lucid Inline Diff: Show Log**, if it shows anything relevant.
 
 Please remove anything private from logs before you post them.
