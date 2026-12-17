@@ -374,11 +374,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
 	/** Once per window, the first time there is a change to review and the blocks cannot be drawn. */
 	function offerReviewBlocks(): void {
-		if (!EditorView.inlineWanted() || EditorView.insetsAvailable() || context.globalState.get<boolean>(NO_INSETS_PROMPT_KEY)) {
+		if (EditorView.insetsAvailable() || context.globalState.get<boolean>(NO_INSETS_PROMPT_KEY)) {
 			return;
 		}
+		// The setting is read on every change, so switching it back to inline later still gets the offer.
 		const sub = store.onDidChange(async () => {
-			if (store.list().length === 0) {
+			if (store.list().length === 0 || !EditorView.inlineWanted()) {
 				return;
 			}
 			sub.dispose();

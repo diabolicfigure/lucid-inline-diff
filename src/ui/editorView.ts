@@ -205,7 +205,8 @@ export class EditorView implements vscode.Disposable {
 	}
 
 	static inlineWanted(): boolean {
-		return vscode.workspace.getConfiguration('lucidInlineDiff').get<string>('deletedLines', 'inline') === 'inline';
+		// Anything but "marker" (including a mistyped value) means the default, inline.
+		return vscode.workspace.getConfiguration('lucidInlineDiff').get<string>('deletedLines', 'inline') !== 'marker';
 	}
 
 	static inlineActive(): boolean {
