@@ -66,7 +66,7 @@ Lucid Inline Diff is installed from a `.vsix` file. It uses a proposed VS Code A
 2. **Install it.** In VS Code, open the Extensions view, click **…** at the top, choose **Install from VSIX…** and pick the file. Or run:
 
    ```sh
-   code --install-extension lucid-inline-diff-0.2.0.vsix
+   code --install-extension lucid-inline-diff-0.2.1.vsix
    ```
 
 3. **Turn on review blocks (recommended).** The bar with **Keep** / **Undo** above each change, and the deleted lines in place, use VS Code's `editorInsets` API, which is still a *proposed* API and is off until you allow it. Run **Lucid Inline Diff: Turn On Review Blocks** (the extension also offers it the first time there is a change to review). It opens `argv.json` (**Preferences: Configure Runtime Arguments**) and adds this line:

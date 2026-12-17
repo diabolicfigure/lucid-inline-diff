@@ -190,12 +190,15 @@ export class EditorView implements vscode.Disposable {
 	}
 
 	/** What is drawn in an editor, for the end-to-end tests. */
-	stats(editor: vscode.TextEditor): { blocks: number; ready: number; bottoms: number } {
+	stats(editor: vscode.TextEditor): { blocks: number; ready: number; bottoms: number; painted: boolean } {
 		const blocks = [...(this.insets.get(editor)?.values() ?? [])];
-		return { blocks: blocks.length, ready: blocks.filter(b => b.ready).length, bottoms: this.bottoms.get(editor)?.size ?? 0 };
+		return { blocks: blocks.length, ready: blocks.filter(b => b.ready).length, bottoms: this.bottoms.get(editor)?.size ?? 0, painted: this.painted.has(editor) };
 	}
 
 	static insetsAvailable(): boolean {
+		if (insetsRefused) {
+			return false;
+		}
 		try {
 			return typeof (vscode.window as any).createWebviewTextEditorInset === 'function';
 		} catch {
@@ -278,11 +281,18 @@ export class EditorView implements vscode.Disposable {
 		}
 		const hunks = file?.hunks ?? [];
 		const last = Math.max(doc.lineCount - 1, 0);
-		const inline = this.inlineHunks(doc, file);
+		let inline = this.inlineHunks(doc, file);
 
 		if (file && inline.size > 0) {
 			this.renderInsets(editor, file, inline);
-		} else {
+		}
+		if (insetsRefused && inline.size > 0) {
+			// VS Code refused the API while drawing: show every change with its marker instead,
+			// and tell the CodeLens buttons to show for all of them.
+			inline = new Set();
+			this.emitter.fire();
+		}
+		if (!file || inline.size === 0) {
 			this.clearInsetsFor(editor);
 		}
 
@@ -606,6 +616,9 @@ function deletedHover(h: Hunk, labels: string[], languageId: string): vscode.Mar
 	return md;
 }
 
+/** Set once VS Code refuses to create an inset; the review blocks stay off for this session. */
+let insetsRefused = false;
+
 /**
  * The proposed `editorInsets` API: a webview that takes real vertical space after a line.
  * At the top of a change: the review bar, then one row for each deleted line. At the
@@ -625,7 +638,15 @@ function createHunkInset(editor: vscode.TextEditor, h: Hunk, info: HunkInfo, onR
 		: Math.min(h.newStart + h.newLines.length - 1, lastLine);
 	const deleted = place === 'top' ? h.origLines.map(stripEol) : [];
 	// No local files: the block only shows text it is given.
-	const inset = create(editor, afterLine, HEAD_LINES + deleted.length, { enableScripts: true, localResourceRoots: [] });
+	let inset: { webview: vscode.Webview; dispose(): void };
+	try {
+		inset = create(editor, afterLine, HEAD_LINES + deleted.length, { enableScripts: true, localResourceRoots: [] });
+	} catch {
+		// The function exists but VS Code was not started with the API enabled (it throws on
+		// call, not on access). From now on every change uses the marker.
+		insetsRefused = true;
+		return undefined;
+	}
 	const cfg = vscode.workspace.getConfiguration('editor', editor.document.uri);
 	const tabSize = typeof editor.options.tabSize === 'number' ? editor.options.tabSize : cfg.get<number>('tabSize', 4);
 	const nonce = crypto.randomBytes(16).toString('base64');

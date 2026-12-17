@@ -374,12 +374,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
 	/** Once per window, the first time there is a change to review and the blocks cannot be drawn. */
 	function offerReviewBlocks(): void {
-		if (EditorView.insetsAvailable() || context.globalState.get<boolean>(NO_INSETS_PROMPT_KEY)) {
+		if (context.globalState.get<boolean>(NO_INSETS_PROMPT_KEY)) {
 			return;
 		}
-		// The setting is read on every change, so switching it back to inline later still gets the offer.
+		// Both are read on every change: the setting can be switched back to inline later, and
+		// VS Code only refuses the API when the first block is drawn.
 		const sub = store.onDidChange(async () => {
-			if (store.list().length === 0 || !EditorView.inlineWanted()) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+			if (store.list().length === 0 || !EditorView.inlineWanted() || EditorView.insetsAvailable()) {
 				return;
 			}
 			sub.dispose();

@@ -66,6 +66,40 @@ export async function run(): Promise<void> {
 	await fs.writeFile(a, 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n');
 	await fs.writeFile(b, 'x\ny\n');
 
+	const report = (mode: string) => {
+		console.log(`\nLucid Inline Diff end-to-end (${mode}), VS Code ${vscode.version}\n${results.join('\n')}\n`);
+		if (failed > 0) {
+			throw new Error(`${failed} end-to-end check(s) failed`);
+		}
+	};
+
+	if (process.env.LUCID_E2E_NO_API) {
+		// VS Code started without --enable-proposed-api: the inset function exists but throws
+		// when called. A development host allows the API anyway, so act the refusal out here.
+		Object.defineProperty(vscode.window, 'createWebviewTextEditorInset', {
+			configurable: true,
+			value: () => { throw new Error("Extension CANNOT use API proposal: editorInsets"); },
+		});
+		await check('without the API, a change is still painted, with markers instead of blocks', async () => {
+			await agentEdit(a, 'ONE\ntwo\nthree\nfour\nfive\nseven\n');
+			await until('a.ts in front', () => active()?.document.uri.fsPath === a);
+			const editor = active()!;
+			await until('decorations painted', () => api.view.stats(editor).painted);
+			assert.equal(api.view.stats(editor).blocks, 0);
+		});
+		await check('without the API, Keep and Undo still work', async () => {
+			const uri = vscode.Uri.file(a);
+			await vscode.commands.executeCommand('lucidInlineDiff.keepHunk', uri.toString(), pending(a)!.hunks[0].newStart);
+			await api.store.idle();
+			assert.equal(pending(a)?.hunks.length, 1);
+			await vscode.commands.executeCommand('lucidInlineDiff.undoFile', uri);
+			await api.store.idle();
+			assert.equal(await fs.readFile(a, 'utf8'), 'ONE\ntwo\nthree\nfour\nfive\nsix\nseven\n');
+		});
+		report('proposed API off');
+		return;
+	}
+
 	await check('review blocks are available (proposed API on)', async () => {
 		assert.equal(typeof (vscode.window as any).createWebviewTextEditorInset, 'function');
 	});
@@ -298,8 +332,5 @@ export async function run(): Promise<void> {
 		await assert.rejects(fs.stat(n));
 	});
 
-	console.log(`\nLucid Inline Diff end-to-end, VS Code ${vscode.version}\n${results.join('\n')}\n`);
-	if (failed > 0) {
-		throw new Error(`${failed} end-to-end check(s) failed`);
-	}
+	report('proposed API on');
 }
